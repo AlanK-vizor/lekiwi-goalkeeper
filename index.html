@@ -67,6 +67,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffd2
 .glance dt{font:700 17px "Barlow Condensed",sans-serif;color:light-dark(#178a48,#5ccf8a)}
 .glance dd{margin:0;font-size:15.5px;line-height:1.45}
 .glance dd b{color:var(--ball);font-size:17px}
+.demo{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;margin-top:clamp(40px,6vw,80px)}
+.demo video{width:100%;height:auto;max-height:80vh;border-radius:16px;background:#000;display:block;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+@media(max-width:700px){.demo{grid-template-columns:minmax(0,1fr)}.demo video{max-width:360px;margin:0 auto}}
 .flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:22px}
 .step{border:0;border-top:6px solid var(--pitch);padding:12px 10px 12px;text-align:left;font:inherit;color:inherit;background:transparent;border-radius:0 0 10px 10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:0;transition:background .15s}
 .step:hover{background:var(--soft)}
@@ -115,7 +118,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 </head>
 <body>
 <header class="top"><div class="wrap"><b><i></i>LeKiwi Goalkeeper</b>
-<a href="#abstract">Abstract</a><a href="#how">How it works</a><a href="#filter">The filter</a><a href="#results">Results</a><a href="#live">On the robot</a><a href="#team">Team</a><a href="#refs">References</a></div></header>
+<a href="#abstract">Abstract</a><a href="#how">How it works</a><a href="#filter">The filter</a><a href="#results">Results</a><a href="#live">On the robot</a><a href="#demo">Video</a><a href="#team">Team</a><a href="#refs">References</a></div></header>
 
 <section class="band"><div class="wrap hero">
 <div>
@@ -253,6 +256,17 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 <div class="bar"><span>Chasing</span><i class="c" style="width:30%"></i><b>3/10</b></div>
 </div>
 <p>Predicting, the robot was in place about half a second before the ball arrived. Chasing, it was still moving when the ball went past. The misses with prediction were balls the camera picked up late.</p>
+</div>
+</div>
+<div id="demo" class="demo">
+<video controls playsinline preload="metadata" poster="demo_poster.jpg" width="540" height="960" aria-label="Demo video of the LeKiwi goalkeeper blocking rolled balls">
+<source src="demo.mp4" type="video/mp4">
+Your browser can't play this video. <a href="demo.mp4">Download the demo (MP4)</a>.
+</video>
+<div>
+<h2>Watch it work</h2>
+<p>One continuous take from our test session on Dec 10, filmed from the shooter's side. Balls are rolled toward the goal from a couple of metres away; the robot reads each shot with its front camera, slides to the predicted crossing point, and then uses the ArUco tag on the wall behind it to drive back to the centre of the goal for the next shot.</p>
+<p class="meta">Video, 53 s.</p>
 </div>
 </div>
 <h3 style="margin-top:40px">Through the robot's eyes</h3>

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot goalkeeper project</title>
+<meta name="claude:search" content="Project website for a robot goalkeeper on the LeKiwi mobile robot that predicts where a rolling ball will cross the goal with a Kalman filter. Opens with an interactive top-down goal where you take a shot and watch a predicting robot and a chasing robot try to block it, then explains the pipeline, experiments, results and team. Light sports-broadcast look with pitch green and ball orange, like a match report or research project page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1510);--ink:light-dark(#0d1310,#eef4ef);--body:light-dark(#2c3630,#c4d0c8);--mute:light-dark(#5f6b64,#8fa096);--pitch:light-dark(#178a48,#127a3e);--pitch2:light-dark(#1d9a52,#168744);--line:light-dark(#e3e8e4,#1f2b24);--soft:light-dark(#f1f5f2,#131e17);--ball:#ff6a13;--chase:light-dark(#4b5563,#9aa6af);--card:light-dark(#ffffff,#101b14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.6 Barlow,system-ui,Arial,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--pitch)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,Arial,sans-serif;color:var(--ink);line-height:1.04;margin:0}
+h1{font-size:clamp(40px,6vw,68px);font-weight:800}
+h2{font-size:clamp(32px,4.2vw,50px);font-weight:800;margin-bottom:14px}
+h3{font-size:24px;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch}
+.band{padding:clamp(40px,6vw,88px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.soft{background:var(--soft)}
+.green{background:var(--pitch);color:#eaf7ef}
+.green h2,.green h3{color:#fff}
+.green p{color:#e2f3e8}
+header.top{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;padding:8px max(5vw,16px);overflow-x:auto}
+header.top b{font:800 22px "Barlow Condensed",sans-serif;color:var(--ink);margin-right:auto;flex:none;display:flex;align-items:center;gap:8px}
+header.top b i{width:14px;height:14px;border-radius:50%;background:var(--ball);display:inline-block}
+header.top a{flex:none;color:var(--body);text-decoration:none;font-weight:600;padding:12px 0}
+header.top a:hover,header.top a:focus-visible{color:var(--pitch)}
+.hero{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--body)}
+.who{font-weight:600;color:var(--ink);margin-bottom:2px}
+.meta{color:var(--mute);font-size:15px}
+.sim{background:var(--pitch);border-radius:20px;padding:14px;color:#fff}
+.sim svg{display:block;width:100%;height:auto;border-radius:12px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:14px;align-items:end;margin-top:12px}
+.ctl label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.ctl output{font-weight:700}
+input[type=range]{width:100%;accent-color:var(--ball);height:28px}
+button{font:700 18px "Barlow Condensed",sans-serif;background:var(--ball);color:#1a0d04;border:0;border-radius:10px;padding:0 22px;min-height:46px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.score div{background:rgba(0,0,0,.18);border-radius:10px;padding:8px 12px;font-size:15px}
+.score b{font:800 22px "Barlow Condensed",sans-serif;display:block}
+.note{font-size:13px;opacity:.85;margin:10px 2px 0;max-width:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+.stat b{display:block;font:800 clamp(44px,6vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff}
+.stat span{font-size:16px;color:#e2f3e8}
+.abs{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr);gap:clamp(28px,4vw,64px);align-items:start}
+.abs p{max-width:70ch}
+.abs-lead{font-size:clamp(21px,2.2vw,26px);line-height:1.4;color:var(--ink);font-weight:500;border-left:5px solid var(--ball);padding-left:18px;margin-bottom:22px}
+.abs-lead em{font-style:normal;color:var(--ball);font-weight:700}
+.hl{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--ball) 22%,transparent);padding:0 5px;border-radius:4px;white-space:nowrap}
+.hl.c{background:color-mix(in srgb,var(--chase) 28%,transparent)}
+.chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:20px 0 0}
+.chips li{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 14px;font-size:14px;font-weight:600;color:var(--ink)}
+.glance{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.glance-body{padding:18px 20px 20px;border-top:6px solid var(--pitch)}
+.glance dl{margin:8px 0 0;display:grid;gap:12px}
+.glance dl div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.glance dl div:last-child{border:0;padding:0}
+.glance dt{font:700 17px "Barlow Condensed",sans-serif;color:light-dark(#178a48,#5ccf8a)}
+.glance dd{margin:0;font-size:15.5px;line-height:1.45}
+.glance dd b{color:var(--ball);font-size:17px}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:22px}
+.step{border:0;border-top:6px solid var(--pitch);padding:12px 10px 12px;text-align:left;font:inherit;color:inherit;background:transparent;border-radius:0 0 10px 10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:0;transition:background .15s}
+.step:hover{background:var(--soft)}
+.step[aria-selected=true]{background:var(--soft);box-shadow:inset 0 -3px 0 var(--ink)}
+.step .more{margin-top:auto;padding-top:6px;font-size:14px;font-weight:700;color:var(--pitch)}
+.step[aria-selected=true] .more{color:var(--ink)}
+.panel{margin-top:14px;background:var(--soft);border-radius:14px;padding:20px 22px}
+.panel h3{font-size:22px}.panel p{margin:0;font-size:16px}.panel .math{font-size:19px}
+.step.new{border-top-color:var(--ball)}
+.step h3{font-size:22px}
+.step p{font-size:15.5px;margin:0}
+.key{font-size:14px;color:var(--mute);margin-top:14px}
+.key i{display:inline-block;width:22px;height:6px;vertical-align:middle;margin:0 6px 0 14px;background:var(--pitch)}
+.key i.o{background:var(--ball)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.two.top{align-items:start}
+.math{font:500 18px/1.6 "Cambria Math","Times New Roman",serif;color:var(--ink);border-left:4px solid var(--ball);padding:6px 0 6px 16px;margin:12px 0;overflow-x:auto}
+.math small{display:block;font:600 14px Barlow,sans-serif;color:var(--mute)}
+.fig{margin:0}
+.fig img{border:1px solid var(--line);border-radius:12px;background:#fff}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.bars{display:grid;gap:10px;margin:10px 0 18px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:12px;align-items:center;font-size:16px}
+.bar i{display:block;height:24px;border-radius:4px;background:var(--pitch)}
+.bar i.o{background:var(--ball)}.bar i.c{background:var(--chase)}
+.bar b{color:var(--ink);text-align:right;font-family:"Barlow Condensed",sans-serif;font-size:20px}
+.list{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.list li{max-width:none}
+.list b{color:var(--ink)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th{text-align:left;color:var(--ink);font-weight:700;padding:10px;border-bottom:2px solid var(--ink)}
+td{padding:10px;border-bottom:1px solid var(--line)}
+.gallery{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(280px,1fr);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.gallery figure{margin:0;scroll-snap-align:start}
+.gallery img{border-radius:12px}
+.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.people h3{margin-bottom:2px}.people p{font-size:16px}
+.take{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+ol{padding-left:22px}ol li{font-size:15.5px;margin:6px 0}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+@media(max-width:900px){.abs,.hero,.two,.people,.take{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl button{grid-column:1/-1}.bar{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em;font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><b><i></i>LeKiwi Goalkeeper</b>
+<a href="#abstract">Abstract</a><a href="#how">How it works</a><a href="#filter">The filter</a><a href="#results">Results</a><a href="#live">On the robot</a><a href="#team">Team</a><a href="#refs">References</a></div></header>
+
+<section class="band"><div class="wrap hero">
+<div>
+<h1>We taught a slow robot to be in the right place before the ball gets there</h1>
+<p class="lede" style="margin-top:18px">A rolled ball crosses the goal in under two seconds. Our LeKiwi robot slides sideways at 0.28 m/s, too slow to react. So it doesn't react: a Kalman filter predicts where the ball will cross, and the robot goes there first.</p>
+<p class="who">Alankrit Keshari, Fateen Reza, Atharva Choudhari</p>
+<p class="meta">ROB-GY 6003 Foundations of Robotics, NYU Tandon, December 2026</p>
+</div>
+<div class="sim" id="sim">
+<svg id="pitch" viewBox="0 0 900 540" role="img" aria-label="Top view of the goal: a shot rolls from the right toward the goal on the left; one robot predicts the crossing, the other chases the ball."></svg>
+<div class="ctl">
+<label for="from">Kicked from <output id="fromv"></output><input id="from" type="range" min="-60" max="60" step="5" value="50"></label>
+<label for="aim">Aimed at <output id="aimv"></output><input id="aim" type="range" min="-50" max="50" step="5" value="-40"></label>
+<label for="spd">Speed <output id="spdv"></output><input id="spd" type="range" min="0.8" max="1.4" step="0.1" value="1.2"></label>
+<button id="go" type="button">Shoot</button>
+</div>
+<div class="score"><div>P, predicting robot<b id="rp">Ready</b></div><div>C, chasing robot<b id="rc">Ready</b></div></div>
+<p class="note">A simplified simulation of our setup (same goal, speeds and camera range), not recorded data. The real results are further down.</p>
+</div>
+</div></section>
+
+<section id="abstract" class="band soft"><div class="wrap abs">
+<div>
+<h2>Abstract</h2>
+<p class="abs-lead">A rolled ball crosses a 1.14 m goal in under two seconds, but our robot slides sideways at only 0.28 m/s. Reacting is too late, so our goalkeeper <em>predicts</em>.</p>
+<p>A single front camera detects the ball by colour and estimates its range from its apparent size. Wheel odometry places each detection in a goal-fixed frame, and a constant-velocity Kalman filter, with distance-dependent measurement noise, an innovation gate and track restarts, extends the ball's path to the blocking line and reports where it will cross and how sure it is. A proportional controller moves the robot there, and an ArUco tag lets it re-centre itself between shots.</p>
+<p>On 19 recorded rolls the prediction was within 10 cm of the crossing point half a second before the ball left view in <span class="hl">18 of 19</span> cases, against <span class="hl c">8 of 19</span> for chasing. Live, the robot blocked <span class="hl">8 of 10</span> shots when predicting and <span class="hl c">3 of 10</span> when chasing, with the same controller and speed limit. A multi-hypothesis tracker produced more false outputs than the single, well-gated filter on our data.</p>
+<ul class="chips" aria-label="Keywords"><li>Kalman filter</li><li>State estimation</li><li>Monocular ball tracking</li><li>Intercept prediction</li><li>Mobile robot</li></ul>
+</div>
+<aside class="glance">
+<img src="frame_cross.jpg" alt="The robot's front camera view: an orange ball rolling toward the goal, overlaid with its measured position and the predicted crossing point." width="1280" height="720">
+<div class="glance-body">
+<h3>At a glance</h3>
+<dl>
+<div><dt>Problem</dt><dd>Ball arrives in &lt; 2 s; robot needs about 2 s to reach a post</dd></div>
+<div><dt>Approach</dt><dd>Range from ball size → Kalman filter → predicted crossing y*, t*, σ</dd></div>
+<div><dt>Platform</dt><dd>LeKiwi, ROS 2, 1280×720 camera, ArUco re-centring</dd></div>
+<div><dt>Result</dt><dd><b>8/10</b> blocks predicting vs <b>3/10</b> chasing</dd></div>
+</dl>
+</div>
+</aside>
+</div></section>
+<section class="band green"><div class="wrap">
+<h2>What happened on the real robot</h2>
+<div class="stats">
+<div class="stat"><b>8 of 10</b><span>live shots blocked when predicting, against 3 of 10 when chasing the ball</span></div>
+<div class="stat"><b>18 of 19</b><span>recorded rolls where the crossing was predicted within 10 cm, half a second before the ball left view</span></div>
+<div class="stat"><b>2 cm</b><span>median distance the predicting robot still had to go when the ball arrived; chasing was 13 cm short</span></div>
+</div>
+</div></section>
+
+<section id="how" class="band"><div class="wrap">
+<h2>From a camera picture to a block, in six steps</h2>
+<p>Everything runs on the robot in ROS 2. The goal frame has its origin at the goal centre, x toward the shooter and y to the left; the posts of the 45-inch goal sit at y = ±0.57 m, and the robot blocks on the line x = 0.2 m.</p>
+<div class="flow" role="tablist" aria-label="Pipeline steps">
+<button type="button" class="step new" role="tab" aria-selected="true" aria-controls="sp" data-i="0"><h3>See</h3><p>Find the ball by colour, keep the roundest blob, refine its edge along 72 rays.</p><span class="more">Show the maths</span></button>
+<button type="button" class="step new" role="tab" aria-selected="false" aria-controls="sp" data-i="1"><h3>Measure</h3><p>The ball's known size gives its distance from a single camera.</p><span class="more">Show the maths</span></button>
+<button type="button" class="step " role="tab" aria-selected="false" aria-controls="sp" data-i="2"><h3>Place</h3><p>Odometry puts each detection in the goal frame, at the moment the photo was taken.</p><span class="more">Show the maths</span></button>
+<button type="button" class="step new" role="tab" aria-selected="false" aria-controls="sp" data-i="3"><h3>Predict</h3><p>A Kalman filter tracks position and velocity and extends them to the blocking line.</p><span class="more">Show the maths</span></button>
+<button type="button" class="step " role="tab" aria-selected="false" aria-controls="sp" data-i="4"><h3>Move</h3><p>A proportional controller slides the base sideways to the predicted point.</p><span class="more">Show the maths</span></button>
+<button type="button" class="step new" role="tab" aria-selected="false" aria-controls="sp" data-i="5"><h3>Reset</h3><p>The arm camera finds an ArUco tag behind the goal and the robot drives back to centre.</p><span class="more">Show the maths</span></button>
+</div>
+<div class="panel" id="sp" role="tabpanel" aria-live="polite"></div>
+<template id="st0"><h3>Ball centre and image radius</h3><div class="math">mask = HSV(I) ∈ [lo, hi],  (u, v, ρ) = centre and radius of the largest inscribed circle</div><p>Each frame is thresholded in HSV for the red-orange ball. Of all the blobs, the one with the largest inscribed circle wins, which ignores thin red things like cables. The edge is then refined along 72 rays from the centre to get a sub-pixel radius ρ.</p></template>
+<template id="st1"><h3>Range from apparent size</h3><div class="math">α = arctan(ρ / f),  R = (D/2) / sin α,  p<sub>C</sub> = R · ray(u, v)</div><p>f is the focal length in pixels and D the real ball diameter. A smaller image means a farther ball. Because ρ is only a few pixels at 2 m, range error grows with distance, which is why the filter's noise R(d) grows with d.</p></template>
+<template id="st2"><h3>Camera → robot → goal</h3><div class="math">p<sub>G</sub> = T<sub>GB</sub>(t<sub>img</sub>) · T<sub>BC</sub> · p<sub>C</sub></div><p>T<sub>BC</sub> is the fixed camera mount (0.115 m ahead of the base). T<sub>GB</sub> is the robot's pose from wheel odometry, looked up at the image's timestamp, not 'now', so a moving robot doesn't smear the ball's path.</p></template>
+<template id="st3"><h3>Predict, update, and extend to x = 0.2 m</h3><div class="math">x̂<sup>−</sup> = F x̂,  P<sup>−</sup> = F P F<sup>T</sup> + Q<br>K = P<sup>−</sup>H<sup>T</sup>S<sup>−1</sup>,  x̂ = x̂<sup>−</sup> + K ν   (only if ν<sup>T</sup>S<sup>−1</sup>ν &lt; 60)<br>t* = (0.2 − x)/v<sub>x</sub>,  y* = y + v<sub>y</sub> t*,  σ² = J P J<sup>T</sup></div><p>The state is [x, y, v<sub>x</sub>, v<sub>y</sub>] with a constant-velocity model. Each detection is checked against the prediction before it is used. The crossing point y* and its uncertainty σ are sent to the robot only once σ ≤ 25 cm and the ball is clearly approaching.</p></template>
+<template id="st4"><h3>Sideways speed command</h3><div class="math">v<sub>y</sub> = clip( 3 · (y* − y<sub>robot</sub>), ±0.27 m/s ),  y<sub>robot</sub> ∈ [−0.4, 0.4] m</div><p>The gain of 3 gets the robot moving at full speed for any error over 9 cm. The chasing baseline uses exactly this controller, but with the ball's current y in place of y*, so the only difference between the two is the target.</p></template>
+<template id="st5"><h3>Re-centring from the tag</h3><div class="math">(R, t) = PnP<sub>IPPE</sub>(tag corners),  e = [forward, left, turn],  Δq = J<sup>+</sup> e</div><p>The tag's pose gives the robot's error from the centre spot. A 5×3 Jacobian maps wheel motion to that error, and the robot steps until forward &lt; 1.5 cm, left &lt; 1.2 cm and turn &lt; 1.2°, ready for the next shot with no one touching it.</p></template>
+<p class="key">Press a step to see its maths. Top bar colour:<i class="o"></i>new in our project<i></i>standard method from class</p>
+<figure class="fig" style="margin-top:28px"><img src="frames.png" alt="Top-view frame diagram: goal frame G at the goal centre with x toward the shooter and y to the left, posts at y = +0.57 and −0.57, the robot's base_link frame B with its camera 0.115 m ahead, the blocking line x = 0.2 m, a ball with state x, y, vx, vy heading toward it, its predicted crossing y*, t*, σ, and the ArUco tag behind the goal seen by the arm camera." width="1440" height="1240" style="max-width:560px;margin:0 auto"><figcaption style="text-align:center">The frames: goal {G}, robot {B}, the blocking line, and the tag used for re-centring.</figcaption></figure>
+</div></section>
+
+<section id="filter" class="band soft"><div class="wrap two top">
+<div>
+<h2>A textbook filter, tuned for a real floor</h2>
+<p>The core is the constant-velocity Kalman filter from class [1], [2], with state x = [x, y, v<sub>x</sub>, v<sub>y</sub>] in the goal frame. What made it work on the robot were the details around it.</p>
+<div class="math"><small>Motion and measurement</small>x<sub>k+1</sub> = F x<sub>k</sub> + w,  z<sub>k</sub> = H x<sub>k</sub> + v,  v ~ N(0, R(d))</div>
+<div class="math"><small>Reject a detection more than about 7.7σ from the prediction</small>ν<sup>T</sup> S<sup>−1</sup> ν &lt; 60</div>
+<div class="math"><small>Where and when the ball crosses x = 0.2 m, and how sure</small>t* = (0.2 − x) / v<sub>x</sub>,  y* = y + v<sub>y</sub> t*,  σ² = J P J<sup>T</sup></div>
+</div>
+<ul class="list">
+<li><b>Noise that grows with distance.</b> Range comes from the ball's size, so its error grows with distance; sideways position is far more precise. Fitted to a still ball (2 mm and 0.1 mm at 1.6 m) and to recorded rolls.</li>
+<li><b>A gate that fits real rolls.</b> The textbook 99.9 % value (13.8) threw out real wobbles; 60 still rejects false detections, and three rejections in a row restart the track.</li>
+<li><b>Only act on a believable prediction.</b> σ at most 25 cm, at least 3 updates, the ball approaching at 0.3 m/s or more and slower than 3 m/s. A ball sitting still never moves the robot.</li>
+<li><b>One track, not four.</b> The paper we reviewed tracks several hypotheses at once [3]. We tried that too; with one candidate per frame it mostly added false moves (see below).</li>
+</ul>
+</div></section>
+
+<section id="results" class="band"><div class="wrap">
+<div class="two">
+<div>
+<h2>The prediction is right long before chasing is</h2>
+<p>On 19 recorded rolls we measured the crossing-point error a fixed time τ before the camera last saw the ball, against a line fitted to the end of each roll (we had no motion capture).</p>
+<div class="math"><small>Crossing-point error</small>e(τ) = | ŷ*(t<sub>last</sub> − τ) − y<sub>ref</sub> |</div>
+<h3>Within 10 cm at τ = 0.5 s</h3>
+<div class="bars">
+<div class="bar"><span>Kalman prediction</span><i class="o" style="width:94.7%"></i><b>18/19</b></div>
+<div class="bar"><span>Chasing</span><i class="c" style="width:42.1%"></i><b>8/19</b></div>
+</div>
+<p style="font-size:15px;color:var(--mute)">Medians 3 cm and 14 cm. 10 cm is about half the robot's width.</p>
+</div>
+<figure class="fig"><img src="rolls19.png" alt="Median crossing-point error in cm against time before the last camera sighting, over 19 rolls. Kalman prediction falls below 10 cm from about 0.9 s and reaches about 3 cm at 0.5 s; chasing stays between 14 and 19 cm until the last 0.4 s. Shaded bands show the middle half of the rolls." width="1040" height="715"><figcaption>Line: median of the rolls. Shaded: middle half of the rolls.</figcaption></figure>
+</div>
+<div class="two top" style="margin-top:clamp(40px,6vw,80px)">
+<div>
+<h2>More hypotheses, more false moves</h2>
+<p>We replayed every raw detection from both sessions through a multi-hypothesis tracker (up to four of our filters at once). It caught one more roll, but each false output makes the robot move when no one has shot. A simple speed check on the single filter did better: it halved false outputs with no loss of accuracy.</p>
+</div>
+<div>
+<h3>False outputs, fewer is better</h3>
+<div class="bars">
+<div class="bar"><span>One filter + speed check</span><i style="width:40%"></i><b>32</b></div>
+<div class="bar"><span>One filter</span><i class="c" style="width:85%"></i><b>68</b></div>
+<div class="bar"><span>Multi-hypothesis</span><i class="o" style="width:100%"></i><b>80</b></div>
+</div>
+<h3>Wrong outputs during real rolls</h3>
+<div class="bars">
+<div class="bar"><span>One filter</span><i style="width:42.9%"></i><b>6</b></div>
+<div class="bar"><span>Multi-hypothesis</span><i class="o" style="width:100%"></i><b>14</b></div>
+</div>
+</div>
+</div>
+</div></section>
+
+<section id="live" class="band soft"><div class="wrap">
+<div class="two">
+<figure class="fig"><img src="live.png" alt="Median distance the robot still has to travel, in cm, against time relative to the ball crossing, over 10 live shots per strategy. Kalman prediction falls from about 32 cm at −2.5 s to about 2 cm by −0.5 s; chasing is still about 24 cm at −1 s and 13 cm when the ball crosses. Shaded bands show the middle half of the shots." width="1040" height="715"><figcaption>Line: median of the shots. Shaded: middle half of the shots.</figcaption></figure>
+<div>
+<h2>Ten shots each, live, nobody touching the robot</h2>
+<p>On Dec 10 we rolled ten shots with prediction and ten with chasing from about 2.5 m. Between shots the robot re-centred itself on the ArUco tag. Shots spoilt by people walking through the camera view were left out.</p>
+<div class="math"><small>Block rate</small>BR = shots blocked / shots taken</div>
+<div class="bars">
+<div class="bar"><span>Predicting</span><i class="o" style="width:80%"></i><b>8/10</b></div>
+<div class="bar"><span>Chasing</span><i class="c" style="width:30%"></i><b>3/10</b></div>
+</div>
+<p>Predicting, the robot was in place about half a second before the ball arrived. Chasing, it was still moving when the ball went past. The misses with prediction were balls the camera picked up late.</p>
+</div>
+</div>
+<h3 style="margin-top:40px">Through the robot's eyes</h3>
+<div class="gallery" tabindex="0" aria-label="Camera frames, scroll sideways">
+<figure><img src="frame_cross.jpg" alt="Camera view: ball 1.58 m away and 43 cm to the right; predicted crossing 23 cm to the left." width="1280" height="720" loading="lazy"><figcaption>43 cm right now, predicted to cross 23 cm left: chasing would go the wrong way.</figcaption></figure>
+<figure><img src="frame_left.jpg" alt="Camera view: ball 1.59 m away, 2 cm left; predicted crossing 32 cm left." width="1280" height="720" loading="lazy"><figcaption>2 cm left now, predicted 32 cm left.</figcaption></figure>
+<figure><img src="frame_left2.jpg" alt="Camera view: ball 1.41 m away, 8 cm left; predicted crossing 39 cm left." width="1280" height="720" loading="lazy"><figcaption>8 cm left now, predicted 39 cm left.</figcaption></figure>
+<figure><img src="frame_right.jpg" alt="Camera view: ball 1.55 m away, 12 cm right; predicted crossing 43 cm right." width="1280" height="720" loading="lazy"><figcaption>12 cm right now, predicted 43 cm right.</figcaption></figure>
+</div>
+</div></section>
+
+<section id="conclusion" class="band green"><div class="wrap">
+<h2>Conclusion</h2>
+<p style="max-width:80ch">Predicting where the ball will cross, rather than chasing where it is, turned a robot too slow to react into one that blocks most shots. Three lessons stand out:</p>
+<div class="take">
+<div><h3>Prediction beats reaction</h3><p>Same robot, same controller, same speed limit: only the target changed, and blocks went from 3 to 8 out of 10.</p></div>
+<div><h3>Hardware sets the ceiling</h3><p>With a 0.28 m/s base and a 16–27 fps camera, the ball has to be predicted about 1.5 s out. Every miss was a ball seen late.</p></div>
+<div><h3>Simple and well gated was enough</h3><p>One Kalman filter with sensible gates beat a multi-hypothesis tracker on our data. The gates mattered more than the tracker.</p></div>
+</div>
+</div></section>
+
+<section id="team" class="band"><div class="wrap">
+<h2>The team</h2>
+<div class="people">
+<div><h3>Alankrit Keshari</h3><p>State estimation: the Kalman filter, intercept prediction, and evaluation of the recorded rolls, the tracker comparison and the live test.</p></div>
+<div><h3>Fateen Reza</h3><p>Perception: ball detection, range from the ball's size, and the camera setup.</p></div>
+<div><h3>Atharva Choudhari</h3><p>Control: the goalie controller and odometry, the chasing baseline, and re-centring between shots.</p></div>
+</div>
+<p style="margin-top:20px;color:var(--mute);font-size:15px">Built with ROS 2 Jazzy, Python and OpenCV on the LeKiwi robot with the LeRobot drivers.</p>
+</div></section>
+
+<section id="refs" class="band soft"><div class="wrap">
+<h2>References</h2>
+<ol>
+<li>R. E. Kalman, “A new approach to linear filtering and prediction problems,” <i>Trans. ASME, J. Basic Eng.</i>, vol. 82, no. 1, pp. 35–45, 1960.</li>
+<li>S. Thrun, W. Burgard, and D. Fox, <i>Probabilistic Robotics</i>. Cambridge, MA, USA: MIT Press, 2005.</li>
+<li>O. Birbach, U. Frese, and B. Bäuml, “Realtime perception for catching a flying ball with a mobile humanoid,” in <i>Proc. IEEE ICRA</i>, 2011, pp. 5955–5962.</li>
+<li>S. Garrido-Jurado <i>et al.</i>, “Automatic generation and detection of highly reliable fiducial markers under occlusion,” <i>Pattern Recognit.</i>, vol. 47, no. 6, pp. 2280–2292, 2014.</li>
+<li>T. Collins and A. Bartoli, “Infinitesimal plane-based pose estimation,” <i>Int. J. Comput. Vis.</i>, vol. 109, no. 3, pp. 252–286, 2014.</li>
+</ol>
+</div></section>
+<footer class="band" style="padding-block:24px"><div class="wrap">ROB-GY 6003 Foundations of Robotics · NYU Tandon School of Engineering · December 2026</div></footer>
+
+<script>
+{const bs=[...document.querySelectorAll('.step')],sp=document.getElementById('sp');
+const pick=i=>{bs.forEach((b,j)=>b.setAttribute('aria-selected',j==i));sp.replaceChildren(document.getElementById('st'+i).content.cloneNode(true));};
+bs.forEach((b,i)=>{b.addEventListener('click',()=>pick(i));b.addEventListener('keydown',e=>{const d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(d){const n=(i+d+bs.length)%bs.length;bs[n].focus();pick(n);}});});pick(0);}
+{
+const S = document.getElementById('pitch'), NS = 'http://www.w3.org/2000/svg';
+// world: x in m (0 = goal line, toward shooter), y in m (left +). View: goal on the left, shooter on the right.
+const X0 = 70, PX = 300, YC = 270, PY = 300;            // 1 m = 300 px across, 300 px up/down
+const sx = x => X0 + x * PX * 0.95, sy = y => YC - y * PY;
+const el = (t, a, p = S) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+// pitch
+el('rect', {x: 0, y: 0, width: 900, height: 540, fill: '#1d9a52'});
+for (let i = 0; i < 6; i++) el('rect', {x: i * 150, y: 0, width: 75, height: 540, fill: '#178a48'});
+el('rect', {x: sx(0) - 34, y: sy(0.57), width: 34, height: sy(-0.57) - sy(0.57), fill: 'none', stroke: '#fff', 'stroke-width': 4});
+el('line', {x1: sx(0), y1: 10, x2: sx(0), y2: 530, stroke: '#fff', 'stroke-width': 3, opacity: .9});
+el('line', {x1: sx(0.2), y1: sy(0.62), x2: sx(0.2), y2: sy(-0.62), stroke: '#ffd27a', 'stroke-width': 2, 'stroke-dasharray': '8 7'});
+const tx = (x, y, s, a = {}) => { const e = el('text', Object.assign({x, y, fill: '#fff', 'font-family': 'Barlow, sans-serif', 'font-size': 24, 'font-weight': 600}, a)); e.textContent = s; return e; };
+tx(sx(0) - 30, sy(0.57) - 12, 'goal, 1.14 m');
+tx(sx(0.2) + 8, sy(-0.62) + 18, 'blocking line', {fill: '#ffd27a', 'font-size': 21});
+tx(sx(0.4) + 8, 524, 'camera loses the ball inside here', {'font-size': 19, opacity: .8});
+el('line', {x1: sx(0.4), y1: 500, x2: sx(0.4), y2: 530, stroke: '#fff', opacity: .5, 'stroke-width': 2});
+const path = el('line', {stroke: '#fff', 'stroke-width': 2, 'stroke-dasharray': '4 8', opacity: .7});
+const pmark = el('g', {});
+el('circle', {r: 11, fill: 'none', stroke: '#ff6a13', 'stroke-width': 4}, pmark);
+const plab = tx(0, 0, 'predicted', {'font-size': 21, fill: '#ffd9c2'});
+const robot = (fill, stroke, label) => { const g = el('g', {}); el('rect', {x: -16, y: -38, width: 32, height: 76, rx: 10, fill, stroke, 'stroke-width': 3}, g); const t = el('text', {x: 0, y: 5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: '#0d1310', 'font-family': 'Barlow, sans-serif'}, g); t.textContent = label; return g; };
+const rc = robot('#cfd6dc', '#4b5563', 'C'), rp = robot('#ff9a5c', '#fff', 'P');
+const kick = el('circle', {r: 16, fill: 'none', stroke: '#fff', 'stroke-width': 2, opacity: .8});
+const ball = el('circle', {r: 10, fill: '#ff6a13', stroke: '#7a2a00', 'stroke-width': 2});
+tx(sx(2.5) - 60, 34, 'shooter', {'font-size': 22});
+
+const $ = id => document.getElementById(id);
+const from = $('from'), aim = $('aim'), spd = $('spd');
+const show = () => { $('fromv').textContent = Math.abs(from.value) + ' cm ' + (from.value >= 0 ? 'left' : 'right'); $('aimv').textContent = Math.abs(aim.value) + ' cm ' + (aim.value >= 0 ? 'left' : 'right'); $('spdv').textContent = (+spd.value).toFixed(1) + ' m/s'; };
+let st = null, raf = 0, seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+const place = (g, y, x) => g.setAttribute('transform', `translate(${sx(x)},${sy(y)})`);
+function reset() {
+  const y0 = from.value / 100, yt = aim.value / 100, v = +spd.value, L = Math.hypot(2.5, y0 - yt);
+  st = {t: 0, y0, yt, v, T: L / v, yp: 0, yc: 0, tp: 0, tc: 0, est: null, last: null, hist: [], done: false};
+  path.setAttribute('x1', sx(2.5)); path.setAttribute('y1', sy(y0)); path.setAttribute('x2', sx(0)); path.setAttribute('y2', sy(yt));
+  kick.setAttribute('cx', sx(2.5)); kick.setAttribute('cy', sy(y0));
+  draw();
+}
+function ballAt(t) { const f = Math.min(t / st.T, 1); return [2.5 * (1 - f), st.y0 + (st.yt - st.y0) * f]; }
+function stepSim(dt) {
+  st.t += dt;
+  const [bx, by] = ballAt(st.t), seen = bx > 0.4 && st.t > 0.05;
+  if (seen) {                                    // noisy prediction that tightens as the ball approaches
+    const cross = st.y0 + (st.yt - st.y0) * ((2.5 - 0.2) / 2.5);
+    if (st.t > 0.2) st.est = cross + rnd() * 0.12 * bx;
+    st.hist.push([st.t, by]);
+  }
+  while (st.hist.length && st.hist[0][0] <= st.t - 0.15) st.last = st.hist.shift()[1];   // chasing sees the ball 0.15 s late
+  const mv = (y, tgt) => { const c = Math.max(-0.28, Math.min(0.28, 3 * (tgt - y))); return Math.abs(tgt - y) < 0.02 ? y : Math.max(-0.45, Math.min(0.45, y + c * dt)); };
+  if (st.est !== null) st.yp = mv(st.yp, st.est);
+  if (st.last !== null && bx > 0.2) st.yc = mv(st.yc, st.last);
+  if (!st.done && bx <= 0.2) {
+    st.done = true;
+    const hit = y => Math.abs(y - by) < 0.19;
+    $('rp').textContent = hit(st.yp) ? 'Blocked' : 'Missed';
+    $('rc').textContent = hit(st.yc) ? 'Blocked' : 'Missed';
+  }
+}
+function draw() {
+  const [bx, by] = ballAt(st.t);
+  ball.setAttribute('cx', sx(bx)); ball.setAttribute('cy', sy(by));
+  place(rp, st.yp, 0.05); place(rc, st.yc, 0.17);
+  rc.setAttribute('opacity', .85);
+  const e = st.est;
+  pmark.setAttribute('opacity', e === null ? 0 : 1);
+  if (e !== null) { pmark.setAttribute('transform', `translate(${sx(0.2)},${sy(e)})`); plab.setAttribute('x', sx(0.2) + 30); plab.setAttribute('y', sy(e) + 5); plab.setAttribute('opacity', 1); } else plab.setAttribute('opacity', 0);
+}
+function run() {
+  cancelAnimationFrame(raf); seed = 7 + Math.abs(+from.value * 31 + +aim.value * 17 + spd.value * 100) | 0;
+  reset(); $('rp').textContent = '…'; $('rc').textContent = '…';
+  const end = st.T + 0.6;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { while (st.t < end) stepSim(0.02); draw(); return; }
+  let prev = performance.now();
+  const tick = now => { const dt = Math.min(0.05, (now - prev) / 1000); prev = now; stepSim(dt); draw(); if (st.t < end) raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick);
+}
+[from, aim, spd].forEach(i => i.addEventListener('input', () => { show(); cancelAnimationFrame(raf); reset(); $('rp').textContent = 'Ready'; $('rc').textContent = 'Ready'; }));
+$('go').addEventListener('click', run);
+show(); reset();
+}
+</script>
+</body>
+</html>
